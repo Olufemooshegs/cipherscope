@@ -1,0 +1,5 @@
+# Minimal test fixture
+HostKeyAlgorithms ssh-rsa,ecdsa-sha2-nistp256,ssh-ed25519
+KexAlgorithms diffie-hellman-group14-sha1,ecdh-sha2-nistp256
+Ciphers aes128-cbc
+MACs hmac-sha1

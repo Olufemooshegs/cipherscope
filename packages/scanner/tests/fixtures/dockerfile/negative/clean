@@ -1,0 +1,3 @@
+FROM node:20-alpine
+ENV NODE_TLS_REJECT_UNAUTHORIZED=1
+RUN npm install express

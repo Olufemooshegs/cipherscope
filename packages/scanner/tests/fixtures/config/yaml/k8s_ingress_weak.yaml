@@ -1,0 +1,14 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: demo
+spec:
+  tls:
+    - hosts: [demo.example.com]
+      secretName: demo-tls
+---
+apiVersion: v1
+kind: ConfigMap
+data:
+  tls_min_version: "1.0"
+  cipher_suites: "ECDHE-RSA-AES256-GCM-SHA384"
