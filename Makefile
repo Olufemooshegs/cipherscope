@@ -9,6 +9,15 @@ help:
 @echo "  make quality     Run lint + typecheck + test"
 @echo "  make clean       Remove build artifacts and caches"
 
+web:
+	cd apps/web && npm run dev
+
+backend:
+	cd backend && source .venv/bin/activate && uvicorn app.main:app --port 8000
+
+worker:
+	cd backend && source .venv/bin/activate && python -m app.workers.scanner_worker
+
 install:
 cd packages/scanner && python3 -m venv .venv && \
 . .venv/bin/activate && pip install -e ".[dev]"
