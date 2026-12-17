@@ -45,8 +45,13 @@ This is solo-maintained; timelines are targets, not guarantees.
   `evidence` field.
 - Non-deterministic output that could break consumers.
 - Supply chain issues in dependencies we directly import.
-- (Once implemented) backend auth, authorization, upload handling, path
-  traversal, cross-user access.
+- Backend authentication, authorization, and session handling.
+- Upload pipeline issues: ZIP extraction, path traversal, zip bombs,
+  symlink handling, size or file-count limit bypass.
+- Cross-user or cross-project access: reading another user's projects,
+  scans, findings, or assessments.
+- Worker isolation issues: the background worker escaping its temporary
+  extraction directory or executing uploaded code.
 
 ## Out of scope
 

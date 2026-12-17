@@ -37,10 +37,10 @@ Every new rule requires **all** of:
 
 1. Rule implementation under
    `packages/scanner/src/cipherscope_scanner/rules/`.
-2. Positive fixture under `tests/fixtures/<language>/positive/`.
-3. Negative fixture under `tests/fixtures/<language>/negative/`.
+2. Positive fixture under `tests/fixtures/{language}/positive/`.
+3. Negative fixture under `tests/fixtures/{language}/negative/`.
 4. Multi-occurrence fixture if the rule fires more than once per file.
-5. Test in `tests/test_<language>_<family>.py` asserting exact count,
+5. Test in `tests/test_{language}_{family}.py` asserting exact count,
    `rule_id`, `algorithm`, `algorithm_family`, `operation`, `confidence`,
    line, column, and evidence shape.
 6. Catalog entry in `docs/scanner-rules.md`.
