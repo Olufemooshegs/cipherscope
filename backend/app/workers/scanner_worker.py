@@ -12,13 +12,14 @@ from pathlib import Path
 from sqlalchemy import select
 
 from app.core.database import AsyncSessionLocal
+from app.core.logging import configure_logging
 from app.models.assessment import Assessment
 from app.models.finding import Finding
 from app.models.scan import Scan, ScanStatus
 from cipherscope_assessment import Assessor
 from cipherscope_scanner import Scanner
 
-logging.basicConfig(level=logging.INFO)
+configure_logging()
 logger = logging.getLogger("worker")
 
 UPLOAD_DIR = Path("/tmp/cipherscope_uploads")

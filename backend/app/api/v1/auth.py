@@ -11,7 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
-from app.core.security import create_access_token, get_password_hash, verify_password
+from app.core.rate_limit import rate_limit
+from app.core.security import (
+    create_access_token,
+    get_password_hash,
+    verify_password,
+)
 from app.models.user import User
 from app.schemas.auth import Token, UserCreate, UserOut
 
@@ -22,6 +27,7 @@ router = APIRouter()
 async def register(
     user_in: UserCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
+    _: object = Depends(rate_limit("register", max_requests=5, window_seconds=60)),
 ) -> User:
     # Check if email exists
     result = await db.execute(select(User).where(User.email == user_in.email))
@@ -45,6 +51,7 @@ async def register(
 async def login(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: Annotated[AsyncSession, Depends(get_db)],
+    _: object = Depends(rate_limit("login", max_requests=5, window_seconds=60)),
 ) -> dict[str, str]:
     result = await db.execute(select(User).where(User.email == form_data.username))
     user = result.scalar_one_or_none()

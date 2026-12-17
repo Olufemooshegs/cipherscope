@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.core.database import Base
+from app.core.rate_limit import reset_rate_limiter
 from app.main import app
 
 
 @pytest_asyncio.fixture(autouse=True)
 async def setup_db() -> None:
     """Wipe and recreate the test database before each test."""
+    reset_rate_limiter()
     engine = create_async_engine(settings.DATABASE_URL, echo=False)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
@@ -99,3 +103,43 @@ async def test_project_crud(client: AsyncClient) -> None:
     # Verify empty
     list_res_2 = await client.get("/api/v1/projects", headers=headers)
     assert len(list_res_2.json()) == 0
+
+async def test_health_live(client: AsyncClient) -> None:
+    response = await client.get("/health/live")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+async def test_health_ready(client: AsyncClient) -> None:
+    response = await client.get("/health/ready")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+async def test_password_too_short_rejected(client: AsyncClient) -> None:
+    response = await client.post(
+        "/api/v1/auth/register",
+        json={"email": "short@example.com", "password": "12345"},
+    )
+    assert response.status_code == 422
+
+
+async def test_login_rate_limited(client: AsyncClient) -> None:
+    for _ in range(5):
+        r = await client.post(
+            "/api/v1/auth/login",
+            data={"username": "nobody@example.com", "password": "wrongpassword"},
+        )
+        assert r.status_code == 401
+    r = await client.post(
+        "/api/v1/auth/login",
+        data={"username": "nobody@example.com", "password": "wrongpassword"},
+    )
+    assert r.status_code == 429
+
+
+def test_production_default_secret_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("SECRET_KEY", "dev-secret-key-do-not-use-in-prod")
+    with pytest.raises(ValidationError):
+        Settings()
