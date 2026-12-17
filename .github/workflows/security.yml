@@ -1,0 +1,89 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'  # weekly Monday 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependency review
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
+  python-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      - name: Install packages
+        run: |
+          pip install --upgrade pip pip-audit
+          pip install -e packages/scanner
+          pip install -e packages/assessment
+          pip install -e packages/crypto_bench
+          pip install -e backend
+      - name: Audit
+        run: pip-audit --skip-editable --strict
+
+  node-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install
+        working-directory: apps/web
+        run: npm ci
+      - name: Audit
+        working-directory: apps/web
+        run: npm audit --audit-level=high
+
+  docker-scan:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend image
+        run: docker build -f backend/Dockerfile -t cipherscope-backend:ci .
+      - name: Build worker image
+        run: docker build -f backend/Dockerfile.worker -t cipherscope-worker:ci .
+      - name: Build web image
+        run: docker build -f apps/web/Dockerfile -t cipherscope-web:ci apps/web
+      - name: Trivy scan — backend
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: cipherscope-backend:ci
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - name: Trivy scan — worker
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: cipherscope-worker:ci
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - name: Trivy scan — web
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: cipherscope-web:ci
+          severity: HIGH,CRITICAL
+          exit-code: '1'

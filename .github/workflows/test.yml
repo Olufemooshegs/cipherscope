@@ -1,0 +1,146 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  scanner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      - name: Install
+        working-directory: packages/scanner
+        run: pip install -e ".[dev]"
+      - name: Lint
+        working-directory: packages/scanner
+        run: ruff check .
+      - name: Typecheck
+        working-directory: packages/scanner
+        run: mypy src
+      - name: Test
+        working-directory: packages/scanner
+        run: pytest -q
+
+  assessment:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      - name: Install scanner
+        working-directory: packages/scanner
+        run: pip install -e .
+      - name: Install assessment
+        working-directory: packages/assessment
+        run: pip install -e ".[dev]"
+      - name: Lint
+        working-directory: packages/assessment
+        run: ruff check .
+      - name: Typecheck
+        working-directory: packages/assessment
+        run: mypy src
+      - name: Test
+        working-directory: packages/assessment
+        run: pytest -q
+
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      - name: Install
+        working-directory: packages/crypto_bench
+        run: pip install -e ".[dev]"
+      - name: Lint
+        working-directory: packages/crypto_bench
+        run: ruff check .
+      - name: Typecheck
+        working-directory: packages/crypto_bench
+        run: mypy src
+      - name: Test
+        working-directory: packages/crypto_bench
+        run: pytest -q
+
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: cipherscope
+          POSTGRES_PASSWORD: cipherscope
+          POSTGRES_DB: cipherscope
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cipherscope -d cipherscope"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://cipherscope:cipherscope@localhost:5432/cipherscope
+      SECRET_KEY: ci-test-secret-key
+      ENVIRONMENT: development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      - name: Install scanner
+        working-directory: packages/scanner
+        run: pip install -e .
+      - name: Install assessment
+        working-directory: packages/assessment
+        run: pip install -e .
+      - name: Install backend
+        working-directory: backend
+        run: pip install -e ".[dev]"
+      - name: Run migrations
+        working-directory: backend
+        run: alembic upgrade head
+      - name: Lint
+        working-directory: backend
+        run: ruff check .
+      - name: Typecheck
+        working-directory: backend
+        run: mypy app
+      - name: Test
+        working-directory: backend
+        run: pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install
+        working-directory: apps/web
+        run: npm ci
+      - name: Build
+        working-directory: apps/web
+        run: npm run build
