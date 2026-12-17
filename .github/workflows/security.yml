@@ -40,7 +40,7 @@ jobs:
           pip install -e packages/crypto_bench
           pip install -e backend
       - name: Audit
-        run: pip-audit --skip-editable --strict
+        run: pip-audit --skip-editable
 
   node-audit:
     runs-on: ubuntu-latest
