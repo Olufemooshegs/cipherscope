@@ -40,7 +40,9 @@ jobs:
           pip install -e packages/crypto_bench
           pip install -e backend
       - name: Audit
-        run: pip-audit --skip-editable
+        run: pip-audit --skip-editable \
+          --ignore-vuln PYSEC-2026-1325  # ecdsa 0.19.2 is latest; advisory has no fix
+
 
   node-audit:
     runs-on: ubuntu-latest

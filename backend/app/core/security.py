@@ -5,7 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError
 from passlib.context import CryptContext
 
 from app.core.config import settings
@@ -39,5 +40,5 @@ def decode_access_token(token: str) -> str | None:
         decoded = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
         sub = decoded.get("sub")
         return str(sub) if sub is not None else None
-    except JWTError:
+    except PyJWTError:
         return None
