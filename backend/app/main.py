@@ -52,7 +52,7 @@ async def request_id_middleware(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.frontend_origins_list,
+    allow_origins=settings.get_frontend_origins_list(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
