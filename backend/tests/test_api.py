@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import Settings, settings
 from app.core.database import Base
+from app.core.database import engine as app_engine
 from app.core.rate_limit import reset_rate_limiter
 from app.main import app
 
@@ -18,14 +19,18 @@ from app.main import app
 async def setup_db() -> None:
     """Wipe and recreate the test database before each test."""
     reset_rate_limiter()
-    engine = create_async_engine(settings.DATABASE_URL, echo=False)
-    async with engine.begin() as conn:
+    admin_engine = create_async_engine(settings.DATABASE_URL, echo=False)
+    async with admin_engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
+    await admin_engine.dispose()
+    await app_engine.dispose()
     yield
-    async with engine.begin() as conn:
+    admin_engine2 = create_async_engine(settings.DATABASE_URL, echo=False)
+    async with admin_engine2.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
-    await engine.dispose()
+    await admin_engine2.dispose()
+    await app_engine.dispose()
 
 
 @pytest_asyncio.fixture
