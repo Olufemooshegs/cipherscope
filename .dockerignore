@@ -1,0 +1,43 @@
+# VCS / editors
+.git
+.gitignore
+.vscode
+.idea
+
+# Python caches / envs
+.venv
+**/.venv
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.coverage
+**/htmlcov
+**/*.egg-info
+
+# Node
+**/node_modules
+**/.next
+**/out
+
+# Tests & fixtures — not needed at runtime
+packages/*/tests/
+backend/tests/
+
+# Non-runtime dirs
+specs/
+docs/
+apps/
+infrastructure/
+.github/
+
+# Secrets — never bake into images
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
