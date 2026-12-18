@@ -71,3 +71,42 @@ def test_mldsa_roundtrip() -> None:
     assert result.signature_bytes == 3309
     assert result.sign is not None
     assert result.verify is not None
+
+
+def test_p95_uses_nearest_rank_not_max() -> None:
+    """CSP-05 regression: P95 for n=20 must not be the maximum."""
+    samples = [float(i) for i in range(1, 21)]  # 1.0 .. 20.0
+    stats = _calc_stats(samples)
+    # nearest-rank: ceil(20 * 0.95) - 1 = 18 -> value 19.0
+    assert stats.p95_ms == 19.0
+    assert stats.p95_ms != 20.0
+
+
+def test_p95_single_sample() -> None:
+    stats = _calc_stats([42.0])
+    assert stats.p95_ms == 42.0
+
+
+def test_p95_small_sample() -> None:
+    # n=5: ceil(5 * 0.95) - 1 = 4 -> 5th element
+    stats = _calc_stats([1.0, 2.0, 3.0, 4.0, 5.0])
+    assert stats.p95_ms == 5.0
+
+
+def test_x25519_category_is_key_agreement() -> None:
+    """CSP-05: X25519 is key agreement, not a KEM."""
+    result = benchmark_x25519(iterations=1)
+    assert result.category == "key_agreement"
+    assert result.category != "kem"
+
+
+def test_mlkem_category_is_kem() -> None:
+    """ML-KEM stays in the KEM category."""
+    if not pq_available():
+        pytest.skip("PQ backend not available")
+    from cryptography.hazmat.primitives.asymmetric import mlkem
+
+    result = benchmark_mlkem(
+        "ML-KEM-768", mlkem.MLKEM768PrivateKey, iterations=1
+    )
+    assert result.category == "kem"

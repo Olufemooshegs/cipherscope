@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import platform
 import statistics
@@ -48,8 +49,19 @@ class BenchmarkResult:
 
 
 def _calc_stats(times: list[float]) -> LatencyStats:
+    """Mean, median, and 95th percentile (milliseconds).
+
+    Uses the nearest-rank percentile convention: sort the samples, then take
+    the element at index ``ceil(0.95 * n) - 1``. This is the standard
+    definition used by most stats libraries and avoids returning the maximum
+    observation for common sample sizes (for n=20, int(20*0.95)=19 would
+    return the max; ceil(20*0.95)-1=18 returns the 19th value).
+    """
     ordered = sorted(times)
-    idx = min(len(ordered) - 1, max(0, int(len(ordered) * 0.95)))
+    idx = math.ceil(len(ordered) * 0.95) - 1
+    idx = max(idx, 0)
+    if idx >= len(ordered):
+        idx = len(ordered) - 1
     return LatencyStats(
         mean_ms=statistics.mean(ordered),
         median_ms=statistics.median(ordered),
@@ -117,7 +129,7 @@ def benchmark_x25519(iterations: int) -> BenchmarkResult:
 
     return BenchmarkResult(
         algorithm="X25519",
-        category="kem",
+        category="key_agreement",
         keygen=_calc_stats(keygen_times),
         encaps=_calc_stats(exchange_times),
         decaps=_calc_stats(reverse_times),
@@ -126,8 +138,12 @@ def benchmark_x25519(iterations: int) -> BenchmarkResult:
         ciphertext_bytes=len(ephemeral_public.public_bytes_raw()),
         notes=[
             (
-                "X25519 is Diffie-Hellman; encaps/decaps are mapped to both "
-                "sides of the key exchange."
+                "X25519 is Diffie-Hellman key agreement, not a KEM. "
+                "'encaps' timing is one side of the exchange (ephemeral "
+                "private x recipient public); 'decaps' is the other side "
+                "(recipient private x ephemeral public). Both produce the "
+                "same shared secret. ML-KEM 'encaps'/'decaps' are not "
+                "equivalent — compare timings only within the same category."
             )
         ],
     )
