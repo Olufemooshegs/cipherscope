@@ -44,15 +44,25 @@ services:
     env_file:
       - .env
     environment:
-      # Override host-mapped DB URL to reach the `db` service inside the
-      # compose network.
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-cipherscope}:${POSTGRES_PASSWORD:-cipherscope}@db:5432/${POSTGRES_DB:-cipherscope}
     ports:
       - "8000:8000"
     volumes:
-      # Shared with the worker — both services use /tmp/cipherscope_uploads
-      # as the upload staging area.
       - uploads_data:/tmp/cipherscope_uploads
+    # CSP-07: API handles untrusted uploads; limit its blast radius.
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
+          pids: 256
 
   worker:
     build:
@@ -68,6 +78,20 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-cipherscope}:${POSTGRES_PASSWORD:-cipherscope}@db:5432/${POSTGRES_DB:-cipherscope}
     volumes:
       - uploads_data:/tmp/cipherscope_uploads
+    # CSP-07: worker parses untrusted archives; limit its blast radius.
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 2g
+          pids: 256
 
   web:
     build:
