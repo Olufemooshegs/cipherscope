@@ -148,3 +148,57 @@ def test_production_default_secret_rejected(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("SECRET_KEY", "dev-secret-key-do-not-use-in-prod")
     with pytest.raises(ValidationError):
         Settings()
+
+
+
+
+async def test_upload_rejected_when_concurrent_limit_reached(
+    client: AsyncClient,
+) -> None:
+    """CSP-08: rejects upload when user already has 5 active scans."""
+    import io
+    import uuid as _uuid
+    import zipfile
+
+    from app.core.database import AsyncSessionLocal
+    from app.models.scan import Scan, ScanStatus
+
+    # Register + login
+    await client.post(
+        "/api/v1/auth/register",
+        json={"email": "quota@example.com", "password": "password123"},
+    )
+    login = await client.post(
+        "/api/v1/auth/login",
+        data={"username": "quota@example.com", "password": "password123"},
+    )
+    token = login.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Create project
+    proj = await client.post(
+        "/api/v1/projects", json={"name": "quota-test"}, headers=headers
+    )
+    project_id_str = proj.json()["id"]
+    project_id = _uuid.UUID(project_id_str)
+
+    # Pre-fill the queue with 5 pending scans
+    async with AsyncSessionLocal() as db:
+        for _ in range(5):
+            db.add(Scan(project_id=project_id, status=ScanStatus.pending))
+        await db.commit()
+
+    # Build a minimal valid ZIP
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("test.py", "x = 1\n")
+    zip_bytes = buf.getvalue()
+
+    # Attempt upload — expect 429
+    response = await client.post(
+        f"/api/v1/projects/{project_id_str}/scans",
+        files={"file": ("test.zip", zip_bytes, "application/zip")},
+        headers=headers,
+    )
+    assert response.status_code == 429
+    assert "limit" in response.json()["detail"].lower()

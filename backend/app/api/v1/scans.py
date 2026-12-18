@@ -8,12 +8,13 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
+from app.core.rate_limit import rate_limit
 from app.models.finding import Finding
 from app.models.project import Project
 from app.models.scan import Scan, ScanStatus
@@ -22,6 +23,9 @@ from app.schemas.scan import ScanOut, ScanResultOut
 from app.services.archive import MAX_UPLOAD_SIZE, safe_extract
 
 router = APIRouter()
+
+# CSP-08: cap active scans per user to prevent queue flooding.
+MAX_CONCURRENT_SCANS_PER_USER = 5
 
 # We will store uploads in a temporary directory for now
 # The worker will read from this path, process it, and delete it.
@@ -35,6 +39,7 @@ async def upload_and_scan(
     file: Annotated[UploadFile, File(description="Project source code ZIP")],
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
+    _: object = Depends(rate_limit("scan-upload", max_requests=10, window_seconds=60)),
 ) -> Scan:
     # 1. Verify project ownership
     result = await db.execute(
@@ -42,6 +47,38 @@ async def upload_and_scan(
     )
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Project not found")
+
+    # 1b. CSP-08: per-user concurrent scan quota
+    active_count = await db.scalar(
+        select(func.count(Scan.id))
+        .join(Project)
+        .where(Project.owner_id == current_user.id)
+        .where(Scan.status.in_([ScanStatus.pending, ScanStatus.running]))
+    )
+    if (active_count or 0) >= MAX_CONCURRENT_SCANS_PER_USER:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                f"Concurrent scan limit reached ({active_count} active). "
+                "Wait for a scan to complete before uploading another."
+            ),
+        )
+
+    # 1b. CSP-08: per-user concurrent scan quota
+    active_count = await db.scalar(
+        select(func.count(Scan.id))
+        .join(Project)
+        .where(Project.owner_id == current_user.id)
+        .where(Scan.status.in_([ScanStatus.pending, ScanStatus.running]))
+    )
+    if (active_count or 0) >= MAX_CONCURRENT_SCANS_PER_USER:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                f"Concurrent scan limit reached ({active_count} active). "
+                "Wait for a scan to complete before uploading another."
+            ),
+        )
 
     # 2. Validate file type
     if not file.filename or not file.filename.endswith(".zip"):

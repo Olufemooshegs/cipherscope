@@ -4,9 +4,41 @@ All notable changes to CipherScope are recorded here. The format is inspired
 by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses milestone-based versioning (M1, M2, ...) before adopting SemVer.
 
-## [Unreleased]
+## [Unreleased] — Reliability remediation (R1)
 
-Nothing yet. Track future milestones here.
+Audit-driven fixes for the issues filed against M1–M6.
+
+### Fixed
+
+- **CSP-01** — ZIP directory entries no longer break extraction. Archives
+  with explicit directory entries (macOS Compress, `zip -r`, GitHub
+  download ZIPs) now extract successfully.
+- **CSP-03 (partial)** — Extraction now enforces a cumulative
+  decompressed-byte limit while streaming (not only the declared metadata
+  size). Upload failure paths now clean up temporary artifacts on any
+  exception, not just `HTTPException`.
+- **CSP-02** — Worker lifecycle hardening: added `started_at`,
+  `heartbeat_at`, `attempt_count`, `max_attempts`, `worker_id` columns to
+  `scans`. Worker renews a heartbeat while processing. On each loop, stale
+  scans (heartbeat older than 60 s) are reset to `pending` if attempts
+  remain, or marked `failed` at max attempts. The missing-dir check is now
+  inside the try/except that marks the scan failed.
+- **CSP-05** — Benchmark P95 now uses the nearest-rank convention
+  (`ceil(0.95 * n) - 1`), not `int(0.95 * n)` (which returned the max for
+  n=20). X25519 category is now `key_agreement` (was `kem`) with an updated
+  note explaining that its encaps/decaps mapping is not equivalent to
+  ML-KEM's.
+- **CSP-06** — `main` is now the repository default branch (was stale
+  `master`); stale `master` branch deleted.
+- **CSP-07** — `backend` and `worker` containers now run with
+  `read_only: true`, tmpfs `/tmp` (shared uploads volume preserved),
+  `cap_drop: [ALL]`, `no-new-privileges:true`, and
+  `deploy.resources.limits` (CPU/memory/pids). Worker gets 2 GB + 256 pids,
+  backend gets 1 GB + 256 pids.
+- **CSP-08** — `/projects/{id}/scans` upload is rate-limited (10/min per
+  client IP) and rejects new uploads when the user already has 5 active
+  (pending or running) scans. Prevents queue flooding and disk exhaustion
+  by an authenticated abuser.
 
 ## [M6] — Production Readiness
 
