@@ -20,3 +20,15 @@ api.interceptors.request.use((config) => {
 });
 
 export default api;
+
+export function apiErrorMessage(
+  err: unknown,
+  fallback = "An error occurred.",
+): string {
+  if (typeof err === "object" && err !== null) {
+    const e = err as { response?: { data?: { detail?: unknown } } };
+    const detail = e.response?.data?.detail;
+    if (typeof detail === "string") return detail;
+  }
+  return fallback;
+}

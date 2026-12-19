@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Shield, Lock, Mail, ArrowRight, Loader2 } from "lucide-react";
-import api from "@/lib/api";
+import api, { apiErrorMessage } from "@/lib/api";
 
 export default function Home() {
   const router = useRouter();
@@ -37,8 +37,8 @@ export default function Home() {
         setIsLogin(true);
         setError("Registration successful. Please log in.");
       }
-    } catch (err: any) {
-      setError(err.response?.data?.detail || "An error occurred. Please try again.");
+    } catch (err: unknown) {
+      setError(apiErrorMessage(err, "An error occurred. Please try again."));
     } finally {
       setLoading(false);
     }

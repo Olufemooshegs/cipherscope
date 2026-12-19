@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, Suspense } from "react";
-import { useRouter, useParams } from "next/navigation";
+import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Loader2, FileArchive, Clock, CheckCircle2, XCircle } from "lucide-react";
 import api from "@/lib/api";
@@ -15,7 +15,6 @@ interface Scan {
 }
 
 function ProjectScansContent() {
-  const router = useRouter();
   const params = useParams();
   const projectId = params.id as string;
 

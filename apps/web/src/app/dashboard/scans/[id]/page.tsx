@@ -6,6 +6,16 @@ import Link from "next/link";
 import { ArrowLeft, Loader2, ShieldAlert, ShieldCheck, ShieldX, FileCode2 } from "lucide-react";
 import api from "@/lib/api";
 
+interface Recommendation {
+  title: string;
+  description: string;
+  recommended_algorithm: string | null;
+  recommended_operation: string;
+  priority: string;
+  references: string[];
+  engineering_considerations: string[];
+}
+
 interface ScanResult {
   finding: {
     rule_id: string;
@@ -24,7 +34,7 @@ interface ScanResult {
     confidence: string;
     explanation: string;
     limitations: string[];
-    recommendations: any[];
+    recommendations: Recommendation[];
   };
 }
 

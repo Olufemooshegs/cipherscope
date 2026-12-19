@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Shield, Plus, Folder, Upload, LogOut, Loader2, ChevronRight } from "lucide-react";
-import api from "@/lib/api";
+import api, { apiErrorMessage } from "@/lib/api";
 
 interface Project {
   id: string;
@@ -26,16 +26,7 @@ export default function Dashboard() {
   // Upload state
   const [uploadingProjectId, setUploadingProjectId] = useState<string | null>(null);
 
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      router.push("/");
-      return;
-    }
-    fetchProjects();
-  }, [router]);
-
-  const fetchProjects = async () => {
+  const fetchProjects = useCallback(async () => {
     try {
       const res = await api.get("/projects");
       setProjects(res.data);
@@ -44,7 +35,19 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      router.push("/");
+      return;
+    }
+    // Async fetch; setState is called after the await resolves, not synchronously.
+    // react-hooks/set-state-in-effect can't see through fetchProjects().
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchProjects();
+  }, [router, fetchProjects]);
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,7 +57,7 @@ export default function Dashboard() {
       setIsModalOpen(false);
       setName("");
       setDescription("");
-    } catch (err) {
+    } catch {
       alert("Failed to create project");
     }
   };
@@ -70,9 +73,9 @@ export default function Dashboard() {
       });
       setUploadingProjectId(null);
       alert("Scan queued successfully! Check your worker terminal.");
-    } catch (err: any) {
-      alert(err.response?.data?.detail || "Upload failed");
-    } finally {
+    } catch (err: unknown) {
+      alert(apiErrorMessage(err, "Upload failed"));
+    } finally { 
       setUploadingProjectId(null);
     }
   };
