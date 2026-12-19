@@ -100,3 +100,22 @@ def test_symlink_rejected(tmp_path: Path) -> None:
     with pytest.raises(HTTPException) as exc:
         safe_extract(src, dst)
     assert "Symlink" in str(exc.value.detail)
+
+
+
+def test_oversize_declared_content_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CSP-03: oversized declared content is rejected (monkeypatched limit)."""
+    from app.services import archive
+
+    monkeypatch.setattr(archive, "MAX_EXTRACTED_SIZE", 100)  # 100 bytes
+
+    src = tmp_path / "big.zip"
+    dst = tmp_path / "out"
+    dst.mkdir()
+    _zip(src, {"big.txt": b"x" * 500})  # 500 bytes > 100
+
+    with pytest.raises(HTTPException) as exc:
+        archive.safe_extract(src, dst)
+    assert exc.value.status_code == 413
