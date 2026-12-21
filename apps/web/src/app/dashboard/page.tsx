@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Shield, Plus, Folder, Upload, LogOut, Loader2, ChevronRight } from "lucide-react";
+import { Shield, Plus, Folder, Upload, LogOut, Loader2, ChevronRight, Gauge } from "lucide-react";
 import api, { apiErrorMessage } from "@/lib/api";
 
 interface Project {
@@ -94,12 +94,20 @@ export default function Dashboard() {
             <Shield className="h-6 w-6 text-blue-500" />
             <span className="text-lg font-bold text-white tracking-wide">CipherScope</span>
           </div>
-          <button 
-            onClick={handleLogout}
-            className="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors"
-          >
-            <LogOut className="h-4 w-4" /> Sign out
-          </button>
+          <div className="flex items-center gap-6">
+            <Link
+              href="/dashboard/benchmarks"
+              className="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors"
+            >
+              <Gauge className="h-4 w-4" /> Benchmarks
+            </Link>
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors"
+            >
+              <LogOut className="h-4 w-4" /> Sign out
+            </button>
+          </div>
         </div>
       </header>
 
