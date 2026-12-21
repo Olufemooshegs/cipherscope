@@ -17,9 +17,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
-  "overrides": {
-    "vitest": "4.1.11"
-  },
+
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@testing-library/dom": "^10.4.2",
