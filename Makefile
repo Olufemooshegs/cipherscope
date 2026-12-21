@@ -49,3 +49,8 @@ clean:
 	find . -type d -name ".pytest_cache" -exec rm -rf {} + 2>/dev/null || true
 	find . -type d -name ".mypy_cache" -exec rm -rf {} + 2>/dev/null || true
 	find . -type d -name ".ruff_cache" -exec rm -rf {} + 2>/dev/null || true
+reset-db:
+	docker compose down -v
+	docker compose up -d db
+	@until [ "$$(docker inspect --format '{{.State.Health.Status}}' cipherscope-db-1 2>/dev/null)" = "healthy" ]; do sleep 2; done
+	cd backend && . .venv/bin/activate && alembic upgrade head
