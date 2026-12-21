@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.auth import router as auth_router
 from app.api.v1.benchmarks import router as benchmarks_router
 from app.api.v1.projects import router as projects_router
+from app.api.v1.reports import router as reports_router
 from app.api.v1.scans import router as scans_router
 from app.core.config import settings
 from app.core.database import get_db
@@ -67,6 +68,9 @@ app.include_router(
 app.include_router(scans_router, prefix=f"{settings.API_V1_STR}", tags=["scans"])
 app.include_router(
     benchmarks_router, prefix=f"{settings.API_V1_STR}/benchmarks", tags=["benchmarks"]
+)
+app.include_router(
+    reports_router, prefix=settings.API_V1_STR, tags=["reports"]
 )
 
 

@@ -21,6 +21,7 @@ dependencies = [
     "cipherscope-scanner>=0.1.0",
     "cipherscope-assessment>=0.1.0",
     "cipherscope-bench>=0.1.0",
+    "fpdf2>=2.7.0",
 ]
 
 [project.optional-dependencies]
