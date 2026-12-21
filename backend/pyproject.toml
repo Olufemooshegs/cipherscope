@@ -20,6 +20,7 @@ dependencies = [
     "python-multipart>=0.0.9",
     "cipherscope-scanner>=0.1.0",
     "cipherscope-assessment>=0.1.0",
+    "cipherscope-bench>=0.1.0",
 ]
 
 [project.optional-dependencies]

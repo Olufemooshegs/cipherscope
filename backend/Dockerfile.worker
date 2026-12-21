@@ -8,10 +8,11 @@ WORKDIR /app
 
 COPY packages/scanner /app/packages/scanner
 COPY packages/assessment /app/packages/assessment
+COPY packages/crypto_bench /app/packages/crypto_bench
 COPY backend /app/backend
 
 RUN pip install --upgrade pip && \
-    pip install /app/packages/scanner /app/packages/assessment && \
+    pip install /app/packages/scanner /app/packages/assessment /app/packages/crypto_bench && \
     pip install /app/backend
 
 RUN useradd --create-home --uid 1000 app && \

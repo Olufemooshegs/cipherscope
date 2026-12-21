@@ -9,11 +9,12 @@ WORKDIR /app
 # Local packages + backend source
 COPY packages/scanner /app/packages/scanner
 COPY packages/assessment /app/packages/assessment
+COPY packages/crypto_bench /app/packages/crypto_bench
 COPY backend /app/backend
 
 # Install local packages first — backend declares them as runtime deps
 RUN pip install --upgrade pip && \
-    pip install /app/packages/scanner /app/packages/assessment && \
+    pip install /app/packages/scanner /app/packages/assessment /app/packages/crypto_bench && \
     pip install /app/backend
 
 # Non-root user

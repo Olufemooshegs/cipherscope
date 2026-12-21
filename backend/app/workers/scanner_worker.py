@@ -30,6 +30,7 @@ from sqlalchemy import select, update
 from app.core.database import AsyncSessionLocal
 from app.core.logging import configure_logging
 from app.models.assessment import Assessment
+from app.models.benchmark import BenchmarkRun, BenchmarkStatus
 from app.models.finding import Finding
 from app.models.scan import Scan, ScanStatus
 from cipherscope_assessment import Assessor
@@ -210,21 +211,24 @@ async def _mark_failed(scan_id: uuid.UUID, error: str) -> None:
 
 
 async def worker_loop() -> None:
-    logger.info(f"Worker {WORKER_ID} started. Polling for pending scans...")
+    logger.info(
+        f"Worker {WORKER_ID} started. Polling for scans and benchmark runs..."
+    )
     while True:
         try:
             recovered = await recover_stale_scans()
             if recovered:
                 logger.info(f"Recovered {recovered} stale scan(s)")
+            recovered_bench = await recover_stale_benchmark_runs()
+            if recovered_bench:
+                logger.info(f"Recovered {recovered_bench} stale benchmark run(s)")
 
             scan = await claim_next_scan()
 
             if scan:
                 project_dir = UPLOAD_DIR / str(scan.id)
                 stop = asyncio.Event()
-                heartbeat = asyncio.create_task(
-                    _heartbeat_task(scan.id, stop)
-                )
+                heartbeat = asyncio.create_task(_heartbeat_task(scan.id, stop))
                 try:
                     if not project_dir.exists():
                         raise FileNotFoundError(
@@ -244,13 +248,166 @@ async def worker_loop() -> None:
                     shutil.rmtree(project_dir, ignore_errors=True)
                     zip_path = UPLOAD_DIR / f"{scan.id}.zip"
                     zip_path.unlink(missing_ok=True)
-            else:
-                await asyncio.sleep(2)
+                continue
+
+            bench_run = await claim_next_benchmark_run()
+            if bench_run:
+                try:
+                    await process_benchmark_run(bench_run.id)
+                except Exception as exc:
+                    logger.exception(f"Benchmark run {bench_run.id} failed.")
+                    async with AsyncSessionLocal() as db:
+                        result = await db.execute(
+                            select(BenchmarkRun).where(BenchmarkRun.id == bench_run.id)
+                        )
+                        failed = result.scalar_one()
+                        failed.status = BenchmarkStatus.failed
+                        failed.error_message = str(exc)
+                        failed.completed_at = datetime.now(UTC)
+                        failed.heartbeat_at = None
+                        await db.commit()
+                continue
+
+            await asyncio.sleep(2)
 
         except Exception as e:  # noqa: BLE001
             logger.error(f"Worker loop error: {e}")
             await asyncio.sleep(5)
+            
+async def recover_stale_benchmark_runs() -> int:
+    """Sweep benchmark runs stuck in 'running' with stale heartbeat."""
+    cutoff = datetime.now(UTC) - timedelta(seconds=STALE_HEARTBEAT_SECONDS)
+    now = datetime.now(UTC)
+    recovered = 0
+
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(
+            select(BenchmarkRun)
+            .where(BenchmarkRun.status == BenchmarkStatus.running)
+            .where(
+                (BenchmarkRun.heartbeat_at.is_(None))
+                | (BenchmarkRun.heartbeat_at < cutoff)
+            )
+            .with_for_update(skip_locked=True)
+        )
+        stale = list(result.scalars().all())
+        for run in stale:
+            if run.attempt_count >= run.max_attempts:
+                run.status = BenchmarkStatus.failed
+                run.error_message = (
+                    f"Failed after {run.attempt_count} attempts (stale heartbeat)"
+                )
+                run.completed_at = now
+                run.heartbeat_at = None
+            else:
+                run.status = BenchmarkStatus.pending
+                run.heartbeat_at = None
+                run.worker_id = None
+            recovered += 1
+        await db.commit()
+    return recovered
 
 
+async def claim_next_benchmark_run() -> BenchmarkRun | None:
+    """Atomically claim one pending benchmark run, or None."""
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(
+            select(BenchmarkRun)
+            .where(BenchmarkRun.status == BenchmarkStatus.pending)
+            .with_for_update(skip_locked=True)
+            .limit(1)
+        )
+        run = result.scalar_one_or_none()
+        if run is None:
+            return None
+
+        run.status = BenchmarkStatus.running
+        run.started_at = datetime.now(UTC)
+        run.heartbeat_at = datetime.now(UTC)
+        run.worker_id = WORKER_ID
+        run.attempt_count += 1
+        await db.commit()
+        await db.refresh(run)
+        return run
+
+
+async def process_benchmark_run(run_id: uuid.UUID) -> None:
+    """Run the benchmark algorithms for a claimed run and persist results."""
+    from dataclasses import asdict
+
+    from cipherscope_bench.benchmark import (
+        benchmark_ecdsa,
+        benchmark_mldsa,
+        benchmark_mlkem,
+        benchmark_rsa,
+        benchmark_x25519,
+        environment_metadata,
+        pq_available,
+    )
+
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(select(BenchmarkRun).where(BenchmarkRun.id == run_id))
+        run = result.scalar_one()
+        if run.worker_id != WORKER_ID:
+            logger.warning(f"Benchmark run {run_id} no longer owned by us")
+            return
+        iterations = run.iterations
+        requested = list(run.algorithms) if run.algorithms else None
+
+    all_names = [
+        "X25519", "RSA-2048", "ECDSA-P256",
+        "ML-KEM-768", "ML-KEM-1024",
+        "ML-DSA-44", "ML-DSA-65", "ML-DSA-87",
+    ]
+    targets = requested or all_names
+
+    results_list: list[dict[str, object]] = []
+    pq = pq_available()
+
+    for name in targets:
+        if name == "X25519":
+            results_list.append(asdict(benchmark_x25519(iterations)))
+        elif name == "RSA-2048":
+            results_list.append(asdict(benchmark_rsa(iterations)))
+        elif name == "ECDSA-P256":
+            results_list.append(asdict(benchmark_ecdsa(iterations)))
+        elif name.startswith("ML-") and pq:
+            from cryptography.hazmat.primitives.asymmetric import mldsa, mlkem
+
+            if name == "ML-KEM-768":
+                results_list.append(
+                    asdict(benchmark_mlkem("ML-KEM-768", mlkem.MLKEM768PrivateKey, iterations))
+                )
+            elif name == "ML-KEM-1024":
+                results_list.append(
+                    asdict(benchmark_mlkem("ML-KEM-1024", mlkem.MLKEM1024PrivateKey, iterations))
+                )
+            elif name == "ML-DSA-44":
+                results_list.append(
+                    asdict(benchmark_mldsa("ML-DSA-44", mldsa.MLDSA44PrivateKey, iterations))
+                )
+            elif name == "ML-DSA-65":
+                results_list.append(
+                    asdict(benchmark_mldsa("ML-DSA-65", mldsa.MLDSA65PrivateKey, iterations))
+                )
+            elif name == "ML-DSA-87":
+                results_list.append(
+                    asdict(benchmark_mldsa("ML-DSA-87", mldsa.MLDSA87PrivateKey, iterations))
+                )
+
+    env = environment_metadata()
+
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(select(BenchmarkRun).where(BenchmarkRun.id == run_id))
+        run = result.scalar_one()
+        if run.worker_id != WORKER_ID:
+            return
+        run.status = BenchmarkStatus.completed
+        run.environment = env
+        run.results = results_list
+        run.completed_at = datetime.now(UTC)
+        run.heartbeat_at = None
+        await db.commit()
+    logger.info(f"Benchmark run {run_id} completed ({len(results_list)} results).")
 if __name__ == "__main__":
     asyncio.run(worker_loop())
