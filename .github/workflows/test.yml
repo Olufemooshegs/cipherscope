@@ -113,6 +113,9 @@ jobs:
       - name: Install assessment
         working-directory: packages/assessment
         run: pip install -e .
+      - name: Install bench
+        working-directory: packages/crypto_bench
+        run: pip install -e .
       - name: Install backend
         working-directory: backend
         run: pip install -e ".[dev]"
