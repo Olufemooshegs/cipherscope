@@ -44,9 +44,7 @@ jobs:
         # integer overflow in ImageMath operators. No fix released yet.
         # Ignore until Pillow publishes a patched version, then drop this
         # ignore and pin the floor in backend/pyproject.toml.
-        run: pip-audit --skip-editable \
-          --ignore-vuln PYSEC-2026-1325 \
-          --ignore-vuln CVE-2026-137940
+        run: pip-audit --skip-editable --ignore-vuln PYSEC-2026-1325 --ignore-vuln CVE-2026-137940
 
 
 
