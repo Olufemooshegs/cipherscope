@@ -22,9 +22,9 @@ quantum attacks, and plan migration to post-quantum cryptography (PQC).
 
 - **`packages/scanner`** — Python (AST) + JS/TS (tree-sitter) + config discovery engine
 - **`packages/assessment`** — PQC classification and NIST recommendations
-- **`backend`** — FastAPI + PostgreSQL + async worker
-- **`apps/web`** — Next.js + Tailwind frontend
-- **`packages/crypto_bench`** — OpenSSL/cryptography benchmark engine
+- **`backend`** — FastAPI + PostgreSQL + async worker; JWT auth, projects, uploads, scans, benchmarks, reports (JSON + PDF)
+- **`apps/web`** — Next.js + Tailwind frontend; auth, projects, uploads, scan results, benchmarks, reports with PDF download
+- **`packages/crypto_bench`** — OpenSSL/cryptography benchmark engine (standalone CLI + wired into backend API + frontend)
 
 ## Documentation
 

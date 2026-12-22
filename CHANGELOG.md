@@ -39,7 +39,43 @@ Audit-driven fixes for the issues filed against M1–M6.
   client IP) and rejects new uploads when the user already has 5 active
   (pending or running) scans. Prevents queue flooding and disk exhaustion
   by an authenticated abuser.
+- **CSP-09** — Test coverage for critical security and lifecycle behavior:
+  archive extraction (6 tests including ZIP dir entries, path traversal,
+  symlink rejection, oversize), worker lifecycle (7 tests for lease,
+  heartbeat, stale-scan recovery, claim ordering), end-to-end
+  upload→scan→assess→results, cross-user authorization (projects, scans,
+  benchmark runs, reports all return 404 to a non-owner), upload cleanup
+  on any failure path, frontend vitest setup (4 tests: API client token
+  interceptor + auth page render), frontend lint+test wired into CI.
 
+### Added
+
+- **CSP-04** — M4/M5 application integration (previously deferred as
+  standalone-package-only):
+  - Backend: `benchmark_runs` table with full lease/heartbeat lifecycle
+    (`started_at`, `heartbeat_at`, `attempt_count`, `max_attempts`,
+    `worker_id`); 5 benchmark endpoints
+    (`GET /benchmarks/algorithms`, `POST /benchmarks/runs`,
+    `GET /benchmarks/runs`, `GET /benchmarks/runs/{id}`,
+    `GET /benchmarks/runs/{id}/results`); worker claims and processes
+    runs via `cipherscope_bench.benchmark.*`, persists environment +
+    results as JSONB
+  - Backend: `reports` table; JSON payload builder
+    (`app/services/report_generator.py`); PDF rendering via `fpdf2`;
+    4 report endpoints (`POST /projects/{id}/reports`,
+    `GET /projects/{id}/reports`, `GET /reports/{id}`,
+    `GET /reports/{id}/pdf`)
+  - Frontend: `/dashboard/benchmarks` (list + create modal with algorithm
+    picker, iterations, 3 s polling); `/dashboard/benchmarks/[id]`
+    (environment metadata + results table); "Benchmarks" nav link on the
+    dashboard header
+  - Frontend: reports section on `/dashboard/projects/[id]` with
+    "Generate Report" on completed scans + list of past reports;
+    `/dashboard/reports/[id]` detail page with payload preview and PDF
+    download
+  - Tests: 6 benchmark API + worker tests, 5 report tests
+  - Docs: R1.5 addendum on M4/M5 acceptance docs; new "R1.5 Addendum"
+    section in `docs/architecture.md`
 ## [M6] — Production Readiness
 
 ### Added

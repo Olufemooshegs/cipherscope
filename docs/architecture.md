@@ -182,3 +182,100 @@ Master spec §15 lists the roadmap. For M6 specifically, the excluded items
 are Kubernetes manifests, cloud-provider deployment guides, Prometheus /
 Grafana, distributed rate limiting, and enterprise SSO. See
 `specs/006-production-readiness/spec.md` §11.
+
+---
+
+## R1.5 Addendum — Benchmarks and Reports Integration
+
+R1.5 wired the M4 benchmark engine and the M5 report interface into the
+application. This addendum records what was added to the architecture.
+
+### New top-level resources
+
+| Resource | Owner | Lifecycle |
+|---|---|---|
+| `benchmark_runs` | `users` (via `owner_id`) | Same lease/heartbeat pattern as `scans`: `pending → running → completed / failed`, with `attempt_count`, `max_attempts`, `worker_id`, `heartbeat_at` |
+| `reports` | `projects` + `scans` (via `project_id`, `scan_id`) | Generated on demand from a completed scan; immutable payload JSONB |
+
+### Schema additions
+benchmark_runs (id, owner_id, status, iterations, algorithms jsonb,
+environment jsonb, results jsonb, error_message,
+created_at, started_at, completed_at,
+heartbeat_at, attempt_count, max_attempts, worker_id)
+| FK owner_id -> users.id (cascade on delete)
+
+reports (id, project_id, scan_id, report_type, payload jsonb,
+created_at, created_by)
+| FK project_id -> projects.id (cascade on delete)
+| FK scan_id -> scans.id (cascade on delete)
+| FK created_by -> users.id (set null on delete)
+
+text
+
+### Worker loop (updated)
+
+The single worker loop drains two queues in order:
+
+1. `scans` (existing M1+M2 pipeline)
+2. `benchmark_runs` (M4 package via `cipherscope_bench.benchmark.*`)
+
+Both use the same `SELECT ... FOR UPDATE SKIP LOCKED` claim with heartbeat
+renewal and stale-run recovery (`recover_stale_scans`,
+`recover_stale_benchmark_runs`). Scans are claimed first; if none are
+pending the worker checks benchmark runs; if neither exists it sleeps for
+2 s.
+
+### Benchmark flow
+
+1. User opens `/dashboard/benchmarks` and clicks **New run**
+2. Frontend calls `GET /benchmarks/algorithms` (catalog; PQ entries
+   filtered by `pq_available()` in the running backend)
+3. Frontend calls `POST /benchmarks/runs` with iterations + optional
+   algorithm list → `202 Accepted` with a `pending` run
+4. Worker claims the run, sets `running`, calls `cipherscope_bench` for
+   each requested algorithm, stores `environment` + `results` JSONB,
+   marks `completed`
+5. Frontend polls `GET /benchmarks/runs/{id}` every 3 s until status is
+   `completed` (or `failed`), then renders the results table
+
+### Report flow
+
+1. Project page lists scans; each completed scan gets a **Generate Report**
+   button
+2. `POST /projects/{id}/reports` (with `scan_id` or omitted → latest
+   completed scan) builds the JSON payload from the scan's findings,
+   assessments, and recommendation data, and persists it as a `reports`
+   row
+3. Report detail page `/dashboard/reports/{id}` renders the payload
+   (summary, findings, methodology + limitations)
+4. **Download PDF** hits `GET /reports/{id}/pdf` → `fpdf2` renders the same
+   payload → returned as `application/pdf` with
+   `Content-Disposition: attachment`
+
+### API additions (all under `/api/v1`)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET  | `/benchmarks/algorithms`         | Static catalog; PQ filtered |
+| POST | `/benchmarks/runs`               | 202 Accepted; rate-limited 5/min |
+| GET  | `/benchmarks/runs`               | Own runs, last 50 |
+| GET  | `/benchmarks/runs/{id}`          | Detail |
+| GET  | `/benchmarks/runs/{id}/results`  | Results-only view |
+| POST | `/projects/{id}/reports`         | 201 Created |
+| GET  | `/projects/{id}/reports`         | Summaries (no payload) |
+| GET  | `/reports/{id}`                  | Full payload |
+| GET  | `/reports/{id}/pdf`              | PDF download |
+
+All routes are owner-scoped; cross-user access returns 404.
+
+### Contract stability — what changed
+
+- `benchmark_runs.results` — list of `BenchmarkResult` objects (same shape
+  as `packages/crypto_bench` output).
+- `reports.payload` — `schema_version: "1.0"` JSON with `project`, `scan`,
+  `findings` (list of `{finding, assessment}` pairs), `benchmarks` (empty
+  in per-scan reports), and `methodology` (scanner/assessor versions +
+  notes + limitations).
+
+Neither the M1 `Finding` contract nor the M2 `Assessment` contract
+changed.

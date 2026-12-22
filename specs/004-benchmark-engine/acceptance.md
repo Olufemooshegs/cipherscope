@@ -118,3 +118,75 @@ Signoff
 All M4 acceptance criteria from master spec §13 are verified above.
 
 M4 is complete.
+
+
+---
+
+## CSP-04 Remediation (R1.5) — Application Integration
+
+The audit identified that M4 had been signed off at the *package* level
+(standalone CLI, benchmark engine) without the application-level
+integration the master spec also requires (§5.7: benchmark execution
+interface, statistical summaries, environment metadata, benchmark
+persistence integration; §5.8: benchmark interface in the frontend).
+
+R1.5 added the missing app integration.
+
+### Backend
+
+- `backend/app/models/benchmark.py` — `BenchmarkRun` model
+  (`benchmark_runs` table) with the same lease/heartbeat lifecycle fields
+  as `Scan` (`started_at`, `heartbeat_at`, `attempt_count`, `max_attempts`,
+  `worker_id`)
+- `backend/alembic/versions/d2bd00e2fc12_add_benchmark_runs.py` — migration
+- `backend/app/schemas/benchmark.py` — `BenchmarkRunCreate`,
+  `BenchmarkRunOut`, `AlgorithmInfo`
+- `backend/app/api/v1/benchmarks.py` — endpoints:
+  - `GET /api/v1/benchmarks/algorithms` — catalog (PQ entries filtered by
+    backend availability)
+  - `POST /api/v1/benchmarks/runs` — enqueue a run (`iterations` 1–20,
+    optional `algorithms[]`)
+  - `GET /api/v1/benchmarks/runs` — own runs (last 50)
+  - `GET /api/v1/benchmarks/runs/{id}` — detail
+  - `GET /api/v1/benchmarks/runs/{id}/results` — results-only view
+- `backend/app/workers/scanner_worker.py` — `claim_next_benchmark_run`,
+  `process_benchmark_run`, `recover_stale_benchmark_runs` — integrated
+  into the main worker loop (benchmark runs claimed after scans)
+
+### Frontend
+
+- `apps/web/src/app/dashboard/benchmarks/page.tsx` — list + create
+  (algorithm picker, iterations, live status polling every 3 s)
+- `apps/web/src/app/dashboard/benchmarks/[id]/page.tsx` — detail
+  (environment metadata + results table with mean latencies and
+  artifact sizes)
+- `apps/web/src/app/dashboard/page.tsx` — "Benchmarks" nav link in the
+  header
+
+### Tests
+
+`backend/tests/test_benchmarks.py` (6 tests):
+
+- `test_list_algorithms` — catalog returns classical + PQ entries
+- `test_create_run_rejects_unknown_algorithm` — 400 on unknown name
+- `test_create_run_returns_pending` — 202 + `status: "pending"`
+- `test_worker_processes_benchmark_run` — end-to-end: create → claim →
+  process → results retrievable via API
+- `test_cross_user_access_denied` — User B gets 404 on User A's run
+- `test_list_runs_returns_own_only` — owner-scoped list
+
+### Verification
+
+At time of R1.5a commit:
+
+```bash
+cd backend && source .venv/bin/activate && \
+ruff check . && mypy app && pytest -q
+# 32 passed
+(Full suite is now 37 tests after R1.5b reports; all green.)
+
+Status
+M4 is now complete at both the package level (original AC-1 through AC-8)
+and the application-integration level (this section). The master spec
+§5.7 and §5.8 clauses about benchmark API, persistence, and frontend
+interface are satisfied.
