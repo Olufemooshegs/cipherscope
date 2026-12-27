@@ -18,18 +18,21 @@ Build an independently usable benchmark package that compares conventional and p
 ## 3. Benchmark Categories & Algorithms
 
 ### 3.1 Key Encapsulation Mechanisms (KEM)
+
 - **Classical Baseline:** X25519 (ECDH)
 - **Post-Quantum:** ML-KEM-512, ML-KEM-768, ML-KEM-1024 (FIPS 203)
 
 ### 3.2 Digital Signatures
+
 - **Classical Baseline:** RSA-2048, ECDSA P-256
 - **Post-Quantum:** ML-DSA-44, ML-DSA-65, ML-DSA-87 (FIPS 204), SLH-DSA-SHA2-128s (FIPS 205)
 
 ## 4. Benchmark Metrics
 
 For each algorithm, measure:
+
 1. **Key Generation Latency** (ms)
-2. **Operation Latency** (ms): 
+2. **Operation Latency** (ms):
    - KEM: Encapsulation, Decapsulation
    - Signatures: Signing, Verification
 3. **Artifact Sizes** (bytes):
@@ -39,6 +42,7 @@ For each algorithm, measure:
 ## 5. Measurement Methodology
 
 To ensure fair and reproducible benchmarks:
+
 1. **Warm-up:** Perform 10 iterations before recording data to warm CPU caches.
 2. **Iterations:** Perform 1000 iterations per operation (configurable).
 3. **Isolation:** Run in a separate process/container to avoid interference from the FastAPI server or Next.js.
@@ -68,14 +72,18 @@ To ensure fair and reproducible benchmarks:
     }
   ]
 }
-7. Security & Execution Safety
+```
+
+## 7. Security & Execution Safety
+
 No user input: The benchmark engine takes algorithm names from a strict allowlist. No dynamic code execution.
 
 Resource Limits: Measure a fixed number of iterations. Never run infinite loops.
 
 Environment: Benchmarking should run independently of the M1/M2/M3 pipeline to ensure accurate timing.
 
-8. Acceptance Criteria (Master Spec §13, M4)
+## 8. Acceptance Criteria (Master Spec §13, M4)
+
 □ Supported algorithms execute through documented implementations (e.g., liboqs).
 □ Operations (KeyGen, Encaps, Decaps, Sign, Verify) are measured correctly.
 □ Multiple iterations are supported to generate statistically stable results.

@@ -21,8 +21,11 @@ source .venv/bin/activate
 pip install -e ../scanner    # required first
 pip install -e ".[dev]"
 pytest
-Usage
-python
+```
+
+## Usage
+
+```python
 from cipherscope_scanner import Scanner
 from cipherscope_assessment import Assessor
 
@@ -31,7 +34,10 @@ result = scanner.scan_path("/path/to/project")
 
 assessor = Assessor()
 assessments = [assessor.assess(f) for f in result.findings]
-What it produces
+```
+
+## What it produces
+
 For each Finding, one Assessment with:
 
 classification (quantum_vulnerable, quantum_weakened,

@@ -42,6 +42,8 @@ For the queue, master spec §7.4 is explicit:
   WHERE status = 'pending'
   LIMIT 1
   FOR UPDATE SKIP LOCKED
+  ```
+
 The claim marks status = running and commits. Multiple workers can run
 concurrently without double-claiming — Postgres's row-level lock with
 SKIP LOCKED guarantees that.
@@ -51,8 +53,9 @@ transaction with the persisted findings and assessments.
 
 When no pending scan is found, the worker sleeps 2 seconds and retries.
 
-Consequences
-Positive:
+## Consequences
+
+### Positive
 
 Async SQLAlchemy fits FastAPI's execution model and matches the style of
 the rest of the stack. No thread-pool mental overhead.
@@ -71,7 +74,7 @@ in docker compose.
 The state of every job is visible in the scans table. No hidden state
 in a broker.
 
-Negative:
+### Negative
 
 Polling introduces latency. A newly uploaded scan may wait up to 2
 seconds before being picked up. Acceptable for a scanning tool; would not
@@ -90,33 +93,36 @@ asyncpg requires greenlet. sqlalchemy[asyncio] must be
 installed, not plain sqlalchemy. This is documented in
 backend/pyproject.toml.
 
-Alternatives considered
-Synchronous SQLAlchemy + thread pool
+## Alternatives considered
+
+### Synchronous SQLAlchemy + thread pool
+
 Would simplify some code paths but reintroduce a thread-pool mental model
 in an async framework. Rejected.
 
-Celery + Redis
+### Celery + Redis
+
 Master spec §7.4 explicitly excludes this for the first implementation.
 Additional infrastructure, additional failure modes, and the worker needs
 to run somewhere anyway. Rejected for M3.
 
-pg_notify + listen
+### `pg_notify + listen`
+
 PostgreSQL's LISTEN/NOTIFY would eliminate the 2-second polling latency.
 But it requires a persistent listener connection in the backend and careful
 reconnection logic. Overkill for the current scale. A reasonable future
 optimization. Deferred.
 
-In-process background tasks
+### In-process background tasks
+
 BackgroundTasks in FastAPI would run the scan in the same process as the
 HTTP server. Uploads would compete with API requests for CPU. Master spec
 §6.3 requires benchmark and scan execution to be isolated from API
 requests. Rejected.
 
-References
-specs/000-master-spec/spec.md §5.3, §6.3, §7.4, §10
+## References
 
-specs/003-backend-platform/spec.md §6
-
-backend/app/workers/scanner_worker.py
-
-docs/operations.md §4 (worker behavior, scaling)
+- `specs/000-master-spec/spec.md` §5.3, §6.3, §7.4, §10
+- `specs/003-backend-platform/spec.md` §6
+- `backend/app/workers/scanner_worker.py`
+- `docs/operations.md` §4 (worker behavior, scaling)

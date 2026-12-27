@@ -26,6 +26,8 @@ The question was how to organise the repository:
 **Option 2: a monorepo with independent Python packages.**
 
 Layout:
+
+```text
 cipherscope/
 ├── packages/
 │ ├── scanner/ pyproject.toml, src/cipherscope_scanner, tests/
@@ -36,8 +38,7 @@ cipherscope/
 ├── specs/ master spec + per-milestone specs
 ├── docs/ architecture, operations, decisions, scanner rules
 └── .github/workflows/ per-package CI jobs
-
-text
+```
 
 Each package is installed with an editable install from its own directory:
 
@@ -45,11 +46,14 @@ Each package is installed with an editable install from its own directory:
 cd packages/scanner && pip install -e ".[dev]"
 cd packages/assessment && pip install -e ../scanner && pip install -e ".[dev]"
 cd backend && pip install -e ../packages/scanner ../packages/assessment
+```
+
 The backend depends on the scanner and assessment via local editable paths,
 not via PyPI.
 
-Consequences
-Positive:
+## Consequences
+
+### Positive
 
 The scanner can be built, tested, and distributed on its own — matches
 master spec §7.4's requirement for independent installability.
@@ -64,7 +68,7 @@ block seeing that the backend passes its tests.
 Cross-package integration is easy: the backend edits the scanner in the
 same repo without switching branches or publishing a pre-release.
 
-Negative:
+### Negative
 
 pip install from the repo root is not a single command; each package
 has its own venv. This is documented in README.md and CONTRIBUTING.md.
@@ -76,13 +80,16 @@ The boundary between "package" and "package" is convention, not enforced
 by tooling. A stray import from cipherscope_assessment into
 cipherscope_scanner would work locally. Reviews must catch this.
 
-Alternatives considered
-Option 1: one Python package
+## Alternatives considered
+
+### Option 1: one Python package
+
 Simpler installs but blurs boundaries. The scanner would gain FastAPI and
 SQLAlchemy as dependencies the moment the backend existed, violating master
 spec §7.4. Rejected.
 
-Option 3: separate repositories
+### Option 3: separate repositories
+
 Cleaner boundaries but heavy for a solo developer. Cross-package changes
 (scanner contract updates consumed by assessment) require coordinated
 releases across repos. Publishing to PyPI or a private index would be
@@ -92,9 +99,8 @@ If any package grows enough to be versioned independently by external
 consumers, it can be extracted into its own repository later — the editable
 install boundary makes that a mechanical move.
 
-References
-specs/000-master-spec/spec.md §7.3, §7.4
+## References
 
-specs/001-scanner-engine/spec.md §2
-
-CONTRIBUTING.md — development setup per package
+- `specs/000-master-spec/spec.md` §7.3, §7.4
+- `specs/001-scanner-engine/spec.md` §2
+- `CONTRIBUTING.md` — development setup per package

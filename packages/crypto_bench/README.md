@@ -13,7 +13,10 @@ Supported:
 ```bash
 cipherscope-bench --iterations 20 --pretty
 cipherscope-bench --iterations 20 --json-out bench.json
-Notes
+```
+
+## Notes
+
 liboqs is not required.
 
 ML-KEM and ML-DSA require a cryptography version and OpenSSL backend that

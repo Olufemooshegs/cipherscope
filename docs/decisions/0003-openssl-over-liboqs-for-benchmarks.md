@@ -35,13 +35,18 @@ While that was failing, two facts were discovered:
   ```bash
   openssl list -kem-algorithms | grep -i ml-kem
   openssl list -signature-algorithms | grep -i ml-dsa
+  ```
+
 cryptography 51.x (the Python package already in the venv for
 conventional crypto) bundles OpenSSL 4.1.1 and exposes the PQC APIs
 directly:
 
-python
+```python
 from cryptography.hazmat.primitives.asymmetric import mlkem, mldsa
-Decision
+```
+
+## Decision
+
 Use cryptography (OpenSSL) as the sole benchmark backend. Do not depend
 on liboqs.
 
@@ -60,8 +65,9 @@ cryptography.hazmat.backends.openssl.backend.openssl_version_text().
 This matches master spec §5.7's preference for OpenSSL 3.5+ as the primary
 implementation. liboqs is not required.
 
-Consequences
-Positive:
+## Consequences
+
+### Positive
 
 No C build. pip install cryptography gives you the algorithms. The
 full M4 test suite runs in seconds, not hours.
@@ -80,7 +86,7 @@ and cryptography's bundled OpenSSL (4.1.1) expose the expected ML-KEM
 and ML-DSA variants, so the benchmark output is not relying on an
 unverified library claim.
 
-Negative:
+### Negative
 
 Limited to what OpenSSL exposes. Current cryptography exposes
 ML-KEM-768/1024 and ML-DSA-44/65/87, plus X25519/RSA/ECDSA. It does not
@@ -100,24 +106,29 @@ Algorithms may be compiled with different optimizations, different
 AVX2 gates, different random sources. Any external comparison must
 account for that.
 
-Alternatives considered
-liboqs via prebuilt wheels
+## Alternatives considered
+
+### liboqs via prebuilt wheels
+
 There are no maintained cp314 manylinux wheels for liboqs-python at time
 of writing. Building from source on the developer machine stalled. Rejected.
 
-liboqs via apt / distro package
+### liboqs via apt / distro package
+
 Ubuntu's universe repo has liboqs in some releases. Could work, but the
 Python wrapper still needs to find the shared library and the wheel
 versioning has to line up with the distro package. Adds packaging risk and
 does not address the "which algorithms are enabled?" question. Not worth
 the complexity when OpenSSL already has what we need.
 
-Both backends (OpenSSL for classical, liboqs for PQC)
+### Both backends (OpenSSL for classical, liboqs for PQC)
+
 Doubles the dependency surface and the failure modes. Also compares
 numbers across two different C libraries, which makes the timing data
 harder to interpret. Rejected.
 
-How to re-open this decision
+## How to re-open this decision
+
 If the project later needs to benchmark algorithms OpenSSL does not expose
 (SLH-DSA, FrodoKEM, Classic McEliece, etc.), revisit by:
 
@@ -132,11 +143,9 @@ absent.
 The current packages/crypto_bench code is structured so that adding an
 alternative backend is a contained change to benchmark.py.
 
-References
-specs/000-master-spec/spec.md §5.7
+## References
 
-specs/004-benchmark-engine/spec.md §3, §9
-
-packages/crypto_bench/src/cipherscope_bench/benchmark.py
-
-specs/004-benchmark-engine/acceptance.md
+- `specs/000-master-spec/spec.md` §5.7
+- `specs/004-benchmark-engine/spec.md` §3, §9
+- `packages/crypto_bench/src/cipherscope_bench/benchmark.py`
+- `specs/004-benchmark-engine/acceptance.md`
